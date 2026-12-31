@@ -46,7 +46,8 @@
   #joy::after{content:"";position:absolute;inset:38px;border-radius:50%;border:1px dashed rgba(255,255,255,.25)}
   #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.5),rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.4);box-shadow:0 10px 24px rgba(0,0,0,.4)}
   @media (pointer:coarse){#joy{display:block}#hud p .kbd{display:none}}
-  @media (pointer:fine){#hud p .touch{display:none}}
+  #hud p .touch{display:none}
+  @media (pointer:coarse){#hud p .touch{display:inline}}
   @media (max-width:640px){#chat{top:auto;height:52dvh}#hud{padding:10px 13px}#hud h1{font-size:17px}}
   #card{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:11;border-radius:20px;padding:13px 18px;text-align:center;opacity:0;pointer-events:none;transition:.3s;max-width:min(420px,90vw)}
   #card.show{opacity:1;transform:translate(-50%,0)}
