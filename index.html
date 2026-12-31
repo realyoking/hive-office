@@ -46,6 +46,7 @@
   #joy::after{content:"";position:absolute;inset:38px;border-radius:50%;border:1px dashed rgba(255,255,255,.25)}
   #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.5),rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.4);box-shadow:0 10px 24px rgba(0,0,0,.4)}
   @media (pointer:coarse){#joy{display:block}#hud p .kbd{display:none}}
+  @media (pointer:fine){#hud p .touch{display:none}}
   @media (max-width:640px){#chat{top:auto;height:52dvh}#hud{padding:10px 13px}#hud h1{font-size:17px}}
   #card{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:11;border-radius:20px;padding:13px 18px;text-align:center;opacity:0;pointer-events:none;transition:.3s;max-width:min(420px,90vw)}
   #card.show{opacity:1;transform:translate(-50%,0)}
@@ -70,7 +71,7 @@
 <div id="hud" class="glass">
   <span class="live"><i></i>LIVE · HIVE OFFICE v1</span>
   <h1><img src="hive-icon.png" alt="" style="width:30px;height:30px;border-radius:8px;vertical-align:-7px;margin-right:8px">HIVE <span>OFFICE</span></h1>
-  <p>Reze · Nga · Denji 返緊工 🐝<br><span class="kbd">WASD 行 · 拖曳望 · Shift 跑 · 空格跳 · E 睇任務 · 撳人打招呼</span><span>左手搖桿行 · 右手拖曳望 · 撳人打招呼</span></p>
+  <p>Reze · Nga · Denji 返緊工 🐝<br><span class="kbd">WASD 行 · 拖曳望 · Shift 跑 · 空格跳 · E 睇任務 · 撳人打招呼</span><span class="touch">左手搖桿行 · 右手拖曳望 · 撳人打招呼</span></p>
 </div>
 
 <div id="topbtns">
@@ -168,7 +169,7 @@ const rugTex = cnv(512,512,(g,w,h)=>{
 
 const skyTex = cnv(2048,1024,(g,w,h)=>{
   const gr=g.createLinearGradient(0,0,0,h);
-  gr.addColorStop(0,'#3d6fb8'); gr.addColorStop(.42,'#8fc3e8'); gr.addColorStop(.68,'#ffd9a0'); gr.addColorStop(1,'#ffb27a');
+  gr.addColorStop(0,'#1f4e96'); gr.addColorStop(.42,'#5f9fd8'); gr.addColorStop(.68,'#ffc98a'); gr.addColorStop(1,'#ff9a5c');
   g.fillStyle=gr; g.fillRect(0,0,w,h);
   const sun=g.createRadialGradient(w*.72,h*.58,10,w*.72,h*.58,420);
   sun.addColorStop(0,'rgba(255,246,200,1)'); sun.addColorStop(.18,'rgba(255,214,130,.85)'); sun.addColorStop(1,'rgba(255,190,110,0)');
@@ -184,8 +185,8 @@ const skyTex = cnv(2048,1024,(g,w,h)=>{
       for(let wy=base-bh+16;wy<base-14;wy+=22) for(let wx=x+9;wx<x+bw-12;wx+=18)
         if(Math.random()<.4) g.fillRect(wx,wy,8,11);
       g.fillStyle=col; x+=bw+R(4,26); } };
-  layer(h,'rgba(70,90,130,.55)',180,520);
-  layer(h,'rgba(38,48,78,.88)',120,400);
+  layer(h,'rgba(52,72,115,.75)',180,520);
+  layer(h,'rgba(24,32,58,.95)',120,400);
   g.fillStyle='#232c48'; g.fillRect(0,h-46,w,46);
 });
 
@@ -500,12 +501,12 @@ const animPeople=[];
 
 function nameplate(p){
   const tex=cnv(512,160,(g,w,h)=>{ g.clearRect(0,0,w,h);
-    g.fillStyle='rgba(10,13,24,.72)'; g.beginPath(); g.roundRect(56,18,w-112,96,48); g.fill();
+    g.fillStyle='rgba(10,13,24,.78)'; g.beginPath(); g.roundRect(46,10,w-92,140,52); g.fill();
     g.strokeStyle=p.accentCss; g.lineWidth=5; g.stroke();
-    g.fillStyle=p.accentCss; g.beginPath(); g.arc(128,66,17,0,7); g.fill();
-    g.fillStyle='#fff'; g.font='900 52px sans-serif'; g.textAlign='left'; g.fillText(p.name,162,84);
+    g.fillStyle=p.accentCss; g.beginPath(); g.arc(122,80,18,0,7); g.fill();
+    g.fillStyle='#fff'; g.font='900 54px sans-serif'; g.textAlign='left'; g.fillText(p.name,158,82);
     g.font='600 30px sans-serif'; g.fillStyle='rgba(255,255,255,.8)';
-    g.fillText(p.role,162,140-22); });
+    g.fillText(p.role,158,126); });
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
   sp.scale.set(1.55,.48,1); return sp;
 }
@@ -532,9 +533,9 @@ function buildPerson(p){
   const chair=new THREE.Group(); chair.position.set(0,0,.34); g.add(chair);
   const chairM=M.std(p.chair,.7), chairD=M.std(0x1c1e26,.75);
   box(chair,.62,.13,.6,chairD,0,.56,0);
-  const back=box(chair,.6,1.02,.15,chairM,0,1.12,.3,.1);
-  box(chair,.46,.8,.06,chairD,0,1.1,.215,.1);
-  box(chair,.34,.2,.12,chairD,0,1.62,.36,.1); /* headrest */
+  const back=box(chair,.6,.84,.15,chairM,0,1.02,.3,.1);
+  box(chair,.46,.66,.06,chairD,0,1.0,.215,.1);
+  box(chair,.34,.18,.12,chairD,0,1.46,.35,.1); /* headrest */
   for(const sx of[-1,1]){ box(chair,.09,.07,.44,chairD,sx*.37,.78,.02);
     box(chair,.06,.24,.06,chairD,sx*.37,.64,.16); }
   cyl(chair,.045,.045,.5,M.metal,0,.3,0);
@@ -1089,6 +1090,12 @@ function animate(){
 }
 applyQuality();
 animate();
+const qs=new URLSearchParams(location.search);
+if(qs.get('view')==='front'){ player.pos.set(0,1.68,-4.6); player.yaw=Math.PI; }
+if(qs.get('view')==='side'){ player.pos.set(-7.6,1.9,1.8); player.yaw=-1.15; }
+if(qs.get('chat')==='0') chatEl.classList.add('hidden');
+const pcParam=PEOPLE.find(p=>p.name.toLowerCase()===(qs.get('pc')||'').toLowerCase());
+if(pcParam) setTimeout(()=>openPC(pcParam),600);
 </script>
 </body>
 </html>
