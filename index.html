@@ -140,8 +140,8 @@ function plant(x,z,s=1,pot=0xb56a4a){const g=new THREE.Group();g.position.set(x,
  block(x,z,.42*s);return g}
 function chair(x,z,ry,c=0x3c4652){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
  box(.56,.09,.54,c,0,.5,0,g);
- const back=box(.54,.72,.09,c,0,1.02,-.3,g);back.rotation.x=.1;
- box(.46,.2,.05,new THREE.Color(c).offsetHSL(0,0,.09).getHex(),0,1.28,-.33,g);
+ const back=box(.54,.56,.09,c,0,.92,-.3,g);back.rotation.x=.1;
+ box(.46,.16,.05,new THREE.Color(c).offsetHSL(0,0,.09).getHex(),0,1.16,-.33,g);
  [-1,1].forEach(s=>{box(.07,.05,.4,0x2c3138,s*.32,.72,-.02,g);cyl(.025,.025,.2,0x2c3138,s*.32,.6,-.16,g)});
  cyl(.035,.035,.42,0x9aa3ad,0,.27,0,g);
  for(let i=0;i<5;i++){const a=i/5*Math.PI*2;const leg=box(.34,.045,.07,0x2c3138,Math.cos(a)*.17,.07,Math.sin(a)*.17,g);leg.rotation.y=-a;
@@ -381,49 +381,65 @@ cyl(.028,.05,.78,0xd9a066,0,.45,0,bat);cyl(.02,.028,.2,0x8a5a35,0,.02,0,bat);sph
 shelf(17.6,5.2,-Math.PI/2,3.4);plant(9.2,10.9,1.1,0x5a2a2a);
 sign('I AM HR',16.2,2.6,11.4,Math.PI,'#5a2a2a','#ffffff',2.2);
 [[-7.5,1.8],[5.2,1.8],[-7.5,-9.8],[5.2,-9.8]].forEach(([x,z],i)=>plant(x,z,.95+i*.08));
-/* Denji rigged GLB: 128 joints, no baked anim -> procedural bone pose */
-let denjiBones=null,denjiBase=null;
-new GLTFLoader().load('denji.glb',gltf=>{
- const model=gltf.scene;
- const bbox=new THREE.Box3().setFromObject(model);const size=bbox.getSize(new THREE.Vector3());
- model.scale.setScalar(1.72/size.y);
- model.position.set(-1.4,.18,-2.66);model.rotation.y=Math.PI;
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.worker=denji;interact.push(o)}});
- scene.add(model);denji.glb=model;
- const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
- const find=part=>Object.values(bones).find(b=>b.name.includes(part));
- denjiBones={head:find('Head'),spine:find('Spine_'),spine1:find('Spine1'),
-  armL:find('LeftArm_'),foreL:find('LeftForeArm_'),handL:find('LeftHand_'),
-  armR:find('RightArm_'),foreR:find('RightForeArm_'),handR:find('RightHand_'),
-  upLegL:find('LeftUpLeg'),legL:find('LeftLeg_'),footL:find('LeftFoot'),toeL:find('LeftToeBase'),
-  upLegR:find('RightUpLeg'),legR:find('RightLeg_'),footR:find('RightFoot'),toeR:find('RightToeBase')};
- function aim(bone,child,dirWorld,amount=1){
-  if(!bone||!child)return;model.updateWorldMatrix(true,true);
-  const bp=new THREE.Vector3(),cp=new THREE.Vector3();
-  bone.getWorldPosition(bp);child.getWorldPosition(cp);
-  const cur=cp.sub(bp).normalize();
-  const q=new THREE.Quaternion().setFromUnitVectors(cur,dirWorld.clone().normalize());
-  if(amount<1)q.slerp(new THREE.Quaternion(),1-amount);
-  const bw=new THREE.Quaternion();bone.getWorldQuaternion(bw);
-  const nw=q.multiply(bw);
-  const parentW=new THREE.Quaternion();bone.parent.getWorldQuaternion(parentW);
-  bone.quaternion.copy(parentW.invert().multiply(nw));
- }
- const D=new THREE.Vector3(0,-1,0);
- aim(denjiBones.upLegL,denjiBones.legL,new THREE.Vector3(.06,-.12,-1));
- aim(denjiBones.upLegR,denjiBones.legR,new THREE.Vector3(-.06,-.12,-1));
- aim(denjiBones.legL,denjiBones.footL,D);aim(denjiBones.legR,denjiBones.footR,D);
- aim(denjiBones.footL,denjiBones.toeL,new THREE.Vector3(0,-.25,-1));
- aim(denjiBones.footR,denjiBones.toeR,new THREE.Vector3(0,-.25,-1));
- aim(denjiBones.spine,denjiBones.spine1,new THREE.Vector3(0,1,-.16),.8);
- aim(denjiBones.armL,denjiBones.foreL,new THREE.Vector3(.28,-1,-.55));
- aim(denjiBones.armR,denjiBones.foreR,new THREE.Vector3(-.28,-1,-.55));
- aim(denjiBones.foreL,denjiBones.handL,new THREE.Vector3(.12,-.28,-1));
- aim(denjiBones.foreR,denjiBones.handR,new THREE.Vector3(-.12,-.28,-1));
- denjiBase={};for(const[k,b]of Object.entries(denjiBones))if(b)denjiBase[k]=b.quaternion.clone();
- if(denji.obj)denji.obj.visible=false;
- toast('Denji 真模型已入座 🪑');
-},undefined,()=>{});
+/* Rigged GLB workers (Reze + Denji): no baked anim -> procedural sitting/typing bone pose.
+   IMPORTANT scale fix: add to scene + updateMatrixWorld BEFORE Box3, otherwise a skinned
+   mesh bbox is in bind-pose axes (Denji size.y read as 0.32 depth -> 5.4x giant, head
+   through the ceiling, "can't even see him"). Scale by true world height, seat by hips. */
+function loadGlbWorker(wk,url,targetH,x,z,ry){
+ new GLTFLoader().load(url,gltf=>{
+  const model=gltf.scene;
+  scene.add(model);
+  model.position.set(x,0,z);model.rotation.y=ry;
+  model.updateMatrixWorld(true);
+  const bbox=new THREE.Box3().setFromObject(model);const size=bbox.getSize(new THREE.Vector3());
+  const h=size.y>0.05?size.y:Math.max(size.x,size.y,size.z);
+  model.scale.setScalar(targetH/h);
+  model.updateMatrixWorld(true);
+  const bones=[];model.traverse(o=>{if(o.isBone)bones.push(o)});
+  const find=re=>bones.find(b=>re.test(b.name));
+  const B={hips:find(/Hips/i),head:find(/Head/i),
+   spine:find(/Spine(?![0-9])/i)||find(/Spine/i),spine1:find(/Spine1/i)||find(/Chest/i),
+   armL:find(/LeftArm(?![a-z])/i)||find(/LeftUpperArm/i),foreL:find(/LeftForeArm/i)||find(/LeftLowerArm/i),handL:find(/LeftHand(?![a-z])/i),
+   armR:find(/RightArm(?![a-z])/i)||find(/RightUpperArm/i),foreR:find(/RightForeArm/i)||find(/RightLowerArm/i),handR:find(/RightHand(?![a-z])/i),
+   upLegL:find(/LeftUpLeg/i)||find(/LeftUpperLeg/i),legL:find(/LeftLeg(?![a-z])/i)||find(/LeftLowerLeg/i),footL:find(/LeftFoot/i),toeL:find(/LeftToe/i),
+   upLegR:find(/RightUpLeg/i)||find(/RightUpperLeg/i),legR:find(/RightLeg(?![a-z])/i)||find(/RightLowerLeg/i),footR:find(/RightFoot/i),toeR:find(/RightToe/i)};
+  /* seat: hips bone at chair-seat height so head sits ~1.4m, normal human at desk */
+  if(B.hips){const hp=new THREE.Vector3();B.hips.getWorldPosition(hp);model.position.y+=0.72-hp.y}
+  else model.position.y-=bbox.min.y*(targetH/h);
+  model.updateMatrixWorld(true);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.userData.worker=wk;interact.push(o)}});
+  wk.glb=model;
+  function aim(bone,child,dirWorld,amount=1){
+   if(!bone||!child)return;model.updateWorldMatrix(true,true);
+   const bp=new THREE.Vector3(),cp=new THREE.Vector3();
+   bone.getWorldPosition(bp);child.getWorldPosition(cp);
+   const cur=cp.sub(bp).normalize();
+   const q=new THREE.Quaternion().setFromUnitVectors(cur,dirWorld.clone().normalize());
+   if(amount<1)q.slerp(new THREE.Quaternion(),1-amount);
+   const bw=new THREE.Quaternion();bone.getWorldQuaternion(bw);
+   const nw=q.multiply(bw);
+   const parentW=new THREE.Quaternion();bone.parent.getWorldQuaternion(parentW);
+   bone.quaternion.copy(parentW.invert().multiply(nw));
+  }
+  const D=new THREE.Vector3(0,-1,0);
+  aim(B.upLegL,B.legL,new THREE.Vector3(.06,-.12,-1));
+  aim(B.upLegR,B.legR,new THREE.Vector3(-.06,-.12,-1));
+  aim(B.legL,B.footL,D);aim(B.legR,B.footR,D);
+  aim(B.footL,B.toeL,new THREE.Vector3(0,-.25,-1));
+  aim(B.footR,B.toeR,new THREE.Vector3(0,-.25,-1));
+  aim(B.spine,B.spine1,new THREE.Vector3(0,1,-.16),.8);
+  aim(B.armL,B.foreL,new THREE.Vector3(.28,-1,-.55));
+  aim(B.armR,B.foreR,new THREE.Vector3(-.28,-1,-.55));
+  aim(B.foreL,B.handL,new THREE.Vector3(.12,-.28,-1));
+  aim(B.foreR,B.handR,new THREE.Vector3(-.12,-.28,-1));
+  wk.glbBones=B;wk.glbBase={};
+  for(const[k,b]of Object.entries(B))if(b)wk.glbBase[k]=b.quaternion.clone();
+  if(wk.obj)wk.obj.visible=false;
+  toast(wk.name+' 真模型已入座 🪑');
+ },undefined,()=>{});
+}
+loadGlbWorker(reze,'reze.glb',1.62,-4.6,-2.66,Math.PI);
+loadGlbWorker(denji,'denji.glb',1.72,-1.4,-2.66,Math.PI);
 /* poses */
 function poseSit(wk,t){
  const p=wk.parts;if(!p)return;const ph=wk.phase;
@@ -497,6 +513,10 @@ function poseWave(wk,t){
 }
 /* controls */
 const player={x:0,z:8.2,yaw:0,pitch:-.04};
+{const c=new URLSearchParams(location.search).get('cam');
+ if(c){const[a,b,d,e]=c.split(',').map(Number);
+  if(isFinite(a))player.x=a;if(isFinite(b))player.z=b;
+  if(isFinite(d))player.yaw=d;if(isFinite(e))player.pitch=e}}
 const keys={};addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
 let drag=null,moved=0;
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};moved=0;canvas.setPointerCapture(e.pointerId)});
@@ -572,13 +592,14 @@ function animate(){requestAnimationFrame(animate);
   if(wk.rgb)wk.rgb.material.color.offsetHSL(dt*.12,0,0);
   wk.progress=Math.min(99,wk.progress+dt*.55);
  }
- if(denjiBones&&denjiBase){
-  const osc=(bone,base,axis,amt)=>{if(!bone||!base)return;
-   bone.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(axis,amt))};
-  osc(denjiBones.foreL,denjiBase.foreL,new THREE.Vector3(1,0,0),Math.sin(t*11)*.09);
-  osc(denjiBones.foreR,denjiBase.foreR,new THREE.Vector3(1,0,0),Math.sin(t*11+Math.PI)*.09);
-  osc(denjiBones.head,denjiBase.head,new THREE.Vector3(0,1,0),Math.sin(t*.55)*.16);
-  if(t<denji.waveUntil)osc(denjiBones.armR,denjiBase.armR,new THREE.Vector3(0,0,1),-2.2+Math.sin(t*14)*.25);
+ for(const wk of workers){if(!wk.glbBones||!wk.glbBase)continue;
+  const B=wk.glbBones,base=wk.glbBase,ph=wk.phase;
+  const osc=(bone,b,axis,amt)=>{if(!bone||!b)return;
+   bone.quaternion.copy(b).multiply(new THREE.Quaternion().setFromAxisAngle(axis,amt))};
+  osc(B.foreL,base.foreL,new THREE.Vector3(1,0,0),Math.sin(t*11+ph)*.09);
+  osc(B.foreR,base.foreR,new THREE.Vector3(1,0,0),Math.sin(t*11+ph+Math.PI)*.09);
+  osc(B.head,base.head,new THREE.Vector3(0,1,0),Math.sin(t*.55+ph)*.16);
+  if(t<wk.waveUntil)osc(B.armR,base.armR,new THREE.Vector3(0,0,1),-2.2+Math.sin(t*14)*.25);
  }
  screenTick+=dt;
  if(screenTick>1.4){screenTick=0;for(const wk of workers)drawScreen(wk);
